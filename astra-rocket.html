@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Astra Rocket</title>
+<style>
+:root{box-sizing:border-box;--bg:#05060f;--fg:#e8ecff;--accent:#ff7a2f;color-scheme:dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#wrap{position:relative;height:100%}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;padding:10px 16px;font-weight:600;pointer-events:none}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(5,6,15,.78);text-align:center;padding:24px}
+#menu h1{margin:0;font-size:34px;letter-spacing:1px}
+#menu p{margin:0;opacity:.8;max-width:300px;line-height:1.4}
+button{background:var(--accent);color:#1a0b00;border:0;border-radius:12px;padding:14px 34px;font-size:18px;font-weight:700}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="c"></canvas>
+<div id="hud"><span id="sc">0</span><span id="best">Рекорд: 0</span></div>
+<div id="menu">
+<h1>🚀 ASTRA ROCKET</h1>
+<p id="msg">Веди ракету пальцем (или мышью / стрелками), уворачивайся от астероидов и собирай звёзды ⭐</p>
+<button id="go">Старт</button>
+</div>
+</div>
+<script>
+(function(){
+var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+var sc=document.getElementById('sc'),bestEl=document.getElementById('best'),menu=document.getElementById('menu'),msg=document.getElementById('msg');
+var W,H,dpr;
+function resize(){dpr=window.devicePixelRatio||1;W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+window.addEventListener('resize',resize);resize();
+var best=0;
+try{best=+localStorage.getItem('astra_best')||0}catch(e){}
+bestEl.textContent='Рекорд: '+best;
+var stars=[];for(var i=0;i<70;i++)stars.push({x:Math.random(),y:Math.random(),s:Math.random()*1.8+.4});
+var rocket,rocks,gems,score,speed,t,alive=false,tx=null,keys={};
+function reset(){rocket={x:W/2,y:H*.8,r:16};rocks=[];gems=[];score=0;speed=2.6;t=0;tx=W/2}
+function drawRocket(x,y,flame){
+ctx.save();ctx.translate(x,y);
+var f=10+Math.random()*10+flame;
+ctx.fillStyle='#ffb347';ctx.beginPath();ctx.moveTo(-6,16);ctx.lineTo(0,16+f);ctx.lineTo(6,16);ctx.fill();
+ctx.fillStyle='#ff4d2e';ctx.beginPath();ctx.moveTo(-3,16);ctx.lineTo(0,16+f*.6);ctx.lineTo(3,16);ctx.fill();
+ctx.fillStyle='#c9302c';ctx.beginPath();ctx.moveTo(-9,6);ctx.lineTo(-18,22);ctx.lineTo(-7,16);ctx.fill();
+ctx.beginPath();ctx.moveTo(9,6);ctx.lineTo(18,22);ctx.lineTo(7,16);ctx.fill();
+ctx.fillStyle='#f2f4ff';ctx.beginPath();ctx.moveTo(0,-26);ctx.quadraticCurveTo(12,-8,9,16);ctx.lineTo(-9,16);ctx.quadraticCurveTo(-12,-8,0,-26);ctx.fill();
+ctx.fillStyle='#ff4d2e';ctx.beginPath();ctx.moveTo(0,-26);ctx.quadraticCurveTo(6,-18,7,-12);ctx.lineTo(-7,-12);ctx.quadraticCurveTo(-6,-18,0,-26);ctx.fill();
+ctx.fillStyle='#4ac2ff';ctx.beginPath();ctx.arc(0,-2,4.5,0,7);ctx.fill();
+ctx.restore()}
+function spawn(){
+if(Math.random()<.035+score/60000){var r=14+Math.random()*22;rocks.push({x:r+Math.random()*(W-2*r),y:-r,r:r,v:speed*(.8+Math.random()*.7),a:0,w:(Math.random()-.5)*.1,seed:Math.random()*6})}
+if(Math.random()<.012)gems.push({x:20+Math.random()*(W-40),y:-12,r:11,v:speed})}
+function hit(a,b,k){var dx=a.x-b.x,dy=a.y-b.y,rr=a.r*k+b.r;return dx*dx+dy*dy<rr*rr}
+function end(){
+alive=false;
+var s=Math.floor(score);
+if(s>best){best=s;try{localStorage.setItem('astra_best',best)}catch(e){}}
+bestEl.textContent='Рекорд: '+best;
+msg.textContent='Ракета разбита! Счёт: '+s;
+document.getElementById('go').textContent='Ещё раз';
+menu.classList.remove('hide')}
+function loop(){
+ctx.clearRect(0,0,W,H);
+ctx.fillStyle='#05060f';ctx.fillRect(0,0,W,H);
+for(var i=0;i<stars.length;i++){var s=stars[i];if(alive)s.y+=s.s*.0016*speed;if(s.y>1)s.y=0;ctx.fillStyle='rgba(255,255,255,'+(.3+s.s/3)+')';ctx.fillRect(s.x*W,s.y*H,s.s,s.s)}
+if(alive){
+t++;speed=2.6+score/400;score+=.1+speed*.02;
+var mv=0;
+if(keys.ArrowLeft||keys.a)mv=-6;if(keys.ArrowRight||keys.d)mv=6;
+if(mv)tx=rocket.x+mv*5;
+if(tx!==null)rocket.x+=(tx-rocket.x)*.18;
+rocket.x=Math.max(20,Math.min(W-20,rocket.x));
+spawn();
+for(i=rocks.length-1;i>=0;i--){var r=rocks[i];r.y+=r.v;r.a+=r.w;if(r.y>H+50){rocks.splice(i,1);continue}
+if(hit(rocket,r,.7)){end();break}}
+for(i=gems.length-1;i>=0;i--){var g=gems[i];g.y+=g.v;if(g.y>H+30){gems.splice(i,1);continue}
+if(hit(rocket,g,1.1)){score+=25;gems.splice(i,1)}}
+sc.textContent=Math.floor(score)}
+if(rocket){
+for(i=0;i<(rocks?rocks.length:0);i++){var q=rocks[i];ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);ctx.fillStyle='#7d6a5a';ctx.beginPath();
+for(var k=0;k<9;k++){var an=k/9*6.283,rr=q.r*(.82+.18*Math.sin(k*2.7+q.seed));ctx.lineTo(Math.cos(an)*rr,Math.sin(an)*rr)}
+ctx.fill();ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.arc(q.r*.25,-q.r*.2,q.r*.25,0,7);ctx.fill();ctx.restore()}
+for(i=0;i<gems.length;i++){var m=gems[i];ctx.font='24px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⭐',m.x,m.y)}
+if(alive)drawRocket(rocket.x,rocket.y,speed)}
+requestAnimationFrame(loop)}
+function pos(e){var p=e.touches?e.touches[0]:e;var rc=cv.getBoundingClientRect();return p.clientX-rc.left}
+cv.addEventListener('touchstart',function(e){if(alive)tx=pos(e)},{passive:true});
+cv.addEventListener('touchmove',function(e){if(alive)tx=pos(e)},{passive:true});
+cv.addEventListener('mousemove',function(e){if(alive)tx=pos(e)});
+window.addEventListener('keydown',function(e){keys[e.key]=true});
+window.addEventListener('keyup',function(e){keys[e.key]=false});
+document.getElementById('go').addEventListener('click',function(){reset();alive=true;menu.classList.add('hide')});
+reset();loop();
+})();
+</script>
+</body>
+</html>
